@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Molecular Message Encoder</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Crimson+Pro:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #f7f6f1; --surface: #ffffff; --border: rgba(0,0,0,0.10);
+    --border-h: rgba(0,0,0,0.22); --text: #111; --muted: #666; --faint: #aaa;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0e0e0e; --surface: #1a1a1a; --border: rgba(255,255,255,0.10);
+      --border-h: rgba(255,255,255,0.25); --text: #f0f0ec; --muted: #999; --faint: #555; }
+  }
+  html, body { background: var(--bg); color: var(--text); font-family: 'Space Mono', monospace; min-height: 100vh; }
+  header { border-bottom: 0.5px solid var(--border); padding: 2rem 2rem 1.5rem; max-width: 800px; margin: 0 auto; }
+  header h1 { font-family: 'Crimson Pro', serif; font-size: 2.4rem; font-weight: 600; letter-spacing: -0.5px; line-height: 1.2; }
+  header p { margin-top: 6px; font-size: 11px; color: var(--muted); letter-spacing: 1.5px; text-transform: uppercase; }
+  main { max-width: 800px; margin: 0 auto; padding: 1.5rem 2rem 3rem; }
+  .input-card { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 1.25rem; margin-bottom: 1.5rem; }
+  textarea { width: 100%; min-height: 72px; padding: 10px 12px; font-family: 'Space Mono', monospace; font-size: 13px; line-height: 1.6; resize: vertical; border: 0.5px solid var(--border); border-radius: 8px; background: var(--bg); color: var(--text); outline: none; transition: border-color 0.15s; margin-bottom: 12px; }
+  textarea:focus { border-color: var(--border-h); }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .mode-btn { padding: 7px 15px; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 0.5px; cursor: pointer; border: 0.5px solid var(--border); border-radius: 8px; background: transparent; color: var(--muted); transition: all 0.15s; }
+  .mode-btn:hover { border-color: var(--border-h); color: var(--text); }
+  .mode-btn.active-dna  { border-color: #1D9E75; color: #1D9E75; background: rgba(29,158,117,0.08); }
+  .mode-btn.active-rna  { border-color: #378ADD; color: #378ADD; background: rgba(55,138,221,0.08); }
+  .mode-btn.active-prot { border-color: #D85A30; color: #D85A30; background: rgba(216,90,48,0.08); }
+  .mode-btn.active-expr { border-color: #9966CC; color: #9966CC; background: rgba(153,102,204,0.08); }
+  .go-btn { padding: 7px 22px; font-family: 'Space Mono', monospace; font-size: 11px; font-weight: 700; letter-spacing: 1px; cursor: pointer; border: 0.5px solid var(--border-h); border-radius: 8px; background: var(--text); color: var(--bg); margin-left: auto; transition: opacity 0.15s, transform 0.1s; }
+  .go-btn:hover { opacity: 0.85; }
+  .go-btn:active { transform: scale(0.97); }
+  .canvas-wrap { background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  canvas { display: block; width: 100%; }
+  .meta { margin-top: 12px; display: flex; gap: 14px; flex-wrap: wrap; align-items: center; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; }
+  .leg { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted); }
+  .ldot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+  .stat { font-size: 11px; color: var(--faint); margin-left: auto; }
+  .infocard { margin-top: 14px; padding: 14px 16px; background: var(--surface); border: 0.5px solid var(--border); border-radius: var(--radius); display: none; }
+  .infocard .ptitle { font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  .infocard .pdesc { font-size: 12px; color: var(--muted); line-height: 1.8; }
+  .badge { display: inline-block; font-size: 10px; padding: 2px 9px; border-radius: 20px; margin-right: 6px; font-weight: 700; letter-spacing: 0.5px; }
+  .note { margin-top: 1.5rem; padding: 1rem 1.25rem; border-left: 2px solid var(--border); font-size: 11px; color: var(--muted); line-height: 1.9; }
+  .note strong { color: var(--text); }
+  footer { text-align: center; padding: 2rem; font-size: 10px; color: var(--faint); letter-spacing: 1px; border-top: 0.5px solid var(--border); max-width: 800px; margin: 0 auto; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Molecular Message Encoder</h1>
+  <p>Encode words into DNA · RNA · Protein · Body expression</p>
+</header>
+
+<main>
+  <div class="input-card">
+    <textarea id="msg" placeholder="Type your message here…">Hello World</textarea>
+    <div class="controls">
+      <button class="mode-btn active-dna" id="btn-dna"  onclick="setMode('dna')">DNA double helix</button>
+      <button class="mode-btn" id="btn-rna"  onclick="setMode('rna')">RNA strand</button>
+      <button class="mode-btn" id="btn-prot" onclick="setMode('protein')">Protein chain</button>
+      <button class="mode-btn" id="btn-expr" onclick="setMode('express')">Body expression</button>
+      <button class="go-btn" onclick="render()">ENCODE</button>
+      <a href="molecular-ar.html" class="go-btn" style="text-decoration:none;display:inline-flex;align-items:center;background:transparent;color:var(--text);border-color:var(--border-h)">📱 View in AR</a>
+    </div>
+  </div>
+
+  <div class="canvas-wrap"><canvas id="c"></canvas></div>
+
+  <div class="meta">
+    <div class="legend" id="leg"></div>
+    <div class="stat" id="stat"></div>
+  </div>
+
+  <div class="infocard" id="infocard"></div>
+
+  <div class="note">
+    <strong>How encoding works</strong><br>
+    Each letter in your message maps to a nucleotide (A / T / G / C for DNA; A / U / G / C for RNA) or one of the 20 amino acids based on its position in the alphabet.
+    <br><br>
+    <strong>DNA</strong> — Watson–Crick double helix. Bottom strand is the complementary pair (A↔T, G↔C).
+    <br>
+    <strong>RNA</strong> — Single-stranded helix. Thymine (T) is replaced by Uracil (U), just like in real transcription.
+    <br>
+    <strong>Protein chain</strong> — Amino acid residues connected by peptide bonds, folded into a wavy backbone like a ribbon diagram.
+    <br>
+    <strong>Body expression</strong> — Your amino acid composition is analysed to find the nearest real protein family your body makes. Shown inside a living cell environment with the nucleus, membrane, and floating signalling molecules.
+  </div>
+</main>
+
+<footer>MOLECULAR MESSAGE ENCODER &nbsp;·&nbsp; FREE TO USE &amp; SHARE</footer>
+
+<script>
+let mode = 'dna', anim = null, t = 0;
+
+const BC = { A:'#1D9E75', T:'#D85A30', G:'#378ADD', C:'#9966CC', U:'#E07020' };
+const AC = ['#1D9E75','#378ADD','#D85A30','#9966CC','#EF9F27','#E24B4A','#0F6E56','#534AB7','#993C1D','#BA7517'];
+const COMP = { A:'T', T:'A', G:'C', C:'G' };
+const AAS = ['Ala','Arg','Asn','Asp','Cys','Gln','Glu','Gly','His','Ile','Leu','Lys','Met','Phe','Pro','Ser','Thr','Trp','Tyr','Val'];
+const LTRS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ ';
+
+const PROTEIN_TYPES = [
+  { name:'Globular enzyme', badge:'Enzyme', color:'#1D9E75', badgeBg:'rgba(29,158,117,0.13)', badgeCol:'#0F6E56',
+    desc:'Your message folds into a compact globular enzyme — the body\'s molecular machine. Enzymes like amylase and pepsin use this shape to catalyse reactions. The glowing dashed pocket is the active site, where substrates bind and chemistry happens 1,000,000× faster than without it.',
+    shape:'globular', organ:'Pancreas / gut lining', fun:'If this were real, it could help digest your lunch right now.' },
+  { name:'Antibody (Y-shape)', badge:'Immune', color:'#378ADD', badgeBg:'rgba(55,138,221,0.13)', badgeCol:'#185FA5',
+    desc:'Your sequence folds into a Y-shaped immunoglobulin — the immune system\'s radar. The two Fab arms each have a unique antigen-binding site that locks onto pathogens like a key in a lock. Your body makes around 10 billion unique antibodies at any given time.',
+    shape:'antibody', organ:'Blood & lymph nodes', fun:'Your message could theoretically neutralise a specific virus — nobody knows which one.' },
+  { name:'Membrane receptor', badge:'Signalling', color:'#D85A30', badgeBg:'rgba(216,90,48,0.13)', badgeCol:'#993C1D',
+    desc:'This sequence is hydrophobic enough to embed in a cell membrane as a receptor. Like a doorbell, it spans the lipid bilayer — detecting signals outside the cell and firing responses inside. Insulin receptors and GPCRs (which sense smell, light, and hormones) work exactly this way.',
+    shape:'membrane', organ:'Cell surface (everywhere)', fun:'If a hormone knocked on this door, your cell would wake up and do something exciting.' },
+  { name:'Fibrous structural protein', badge:'Structural', color:'#9966CC', badgeBg:'rgba(153,102,204,0.13)', badgeCol:'#534AB7',
+    desc:'The amino acid composition here favours long twisted fibres — similar to collagen or keratin. These proteins form cables, sheets, and scaffolds. Your tendons, skin, hair, and nails are mostly this type. Three helices twist together into a super-helix for extraordinary tensile strength.',
+    shape:'fibrous', organ:'Skin / tendons / hair', fun:'Keratin makes your hair. You are, in a sense, made of encoded messages.' },
+  { name:'Transport protein', badge:'Transport', color:'#EF9F27', badgeBg:'rgba(239,159,39,0.13)', badgeCol:'#854F0B',
+    desc:'This sequence resembles a carrier protein that shuttles molecules through the body. Haemoglobin carries oxygen in red blood cells; albumin ferries hormones and drugs in the bloodstream. These proteins open and close like a tiny molecular suitcase, releasing cargo on demand.',
+    shape:'transport', organ:'Blood / cell membranes', fun:'Your message could be carrying oxygen to your brain right now.' }
+];
+
+const particles = [];
+
+function initParticles(W, H) {
+  particles.length = 0;
+  for (let i = 0; i < 30; i++) {
+    particles.push({ x: Math.random()*W, y: Math.random()*H,
+      vx: (Math.random()-0.5)*0.4, vy: (Math.random()-0.5)*0.4,
+      r: Math.random()*3+1.5, alpha: Math.random()*0.4+0.15,
+      col: ['#1D9E75','#378ADD','#D85A30','#9966CC','#EF9F27'][Math.floor(Math.random()*5)] });
+  }
+}
+
+function setMode(m) {
+  mode = m;
+  ['dna','rna','prot','expr'].forEach(x => document.getElementById('btn-'+x).className = 'mode-btn');
+  const map = { dna:'dna', rna:'rna', protein:'prot', express:'expr' };
+  const cls = { dna:'active-dna', rna:'active-rna', protein:'active-prot', express:'active-expr' };
+  document.getElementById('btn-'+map[m]).className = 'mode-btn '+cls[m];
+  render();
+}
+
+function charToBase(ch) { const i = LTRS.indexOf(ch.toUpperCase()); return i < 0 ? null : ['A','T','G','C'][i%4]; }
+function charToAA(ch)   { const i = LTRS.indexOf(ch.toUpperCase()); return i < 0 ? null : AAS[i%AAS.length]; }
+
+function encode(msg) {
+  const bases = [], aas = [];
+  for (const c of msg) {
+    const b = charToBase(c); if (b) bases.push(b);
+    const a = charToAA(c);   if (a) aas.push(a);
+  }
+  return { bases, aas };
+}
+
+function isDark() { return window.matchMedia('(prefers-color-scheme:dark)').matches; }
+
+function pickProteinType(aas) {
+  const cnt = {};
+  aas.forEach(a => { cnt[a] = (cnt[a]||0)+1; });
+  const hydrophobic = ['Ile','Leu','Val','Phe','Met','Trp'].filter(a=>cnt[a]).length;
+  const charged     = ['Arg','Lys','Asp','Glu','His'].filter(a=>cnt[a]).length;
+  const polar       = ['Ser','Thr','Asn','Gln','Tyr','Cys'].filter(a=>cnt[a]).length;
+  const structural  = (cnt['Gly']||0) + (cnt['Pro']||0);
+  const scores = [charged*2, hydrophobic*1.5+polar, hydrophobic*2, structural*3, polar+charged];
+  return PROTEIN_TYPES[scores.indexOf(Math.max(...scores)) % PROTEIN_TYPES.length];
+}
+
+function render() {
+  if (anim) { cancelAnimationFrame(anim); anim = null; }
+  t = 0;
+  const msg = document.getElementById('msg').value || 'Hello';
+  const { bases, aas } = encode(msg);
+  const canvas = document.getElementById('c');
+  const W = canvas.parentElement.offsetWidth || 760;
+  const H = mode === 'express' ? 440 : (mode === 'protein' ? 270 : 330);
+  const dpr = window.devicePixelRatio || 1;
+  canvas.width = W * dpr; canvas.height = H * dpr;
+  canvas.style.height = H + 'px';
+  const ctx = canvas.getContext('2d');
+  ctx.scale(dpr, dpr);
+  const dk = isDark();
+  const bg = dk ? '#111' : '#fafaf8';
+
+  document.getElementById('infocard').style.display = 'none';
+
+  if      (mode === 'dna')     drawDNA(ctx, W, H, bases, dk, bg);
+  else if (mode === 'rna')     drawRNA(ctx, W, H, bases, dk, bg);
+  else if (mode === 'protein') drawProtein(ctx, W, H, aas, dk, bg);
+  else                         drawExpression(ctx, W, H, aas, dk, bg);
+
+  updateLegend(bases, aas);
+  const stat = document.getElementById('stat');
+  if (mode === 'express') {
+    stat.textContent = aas.length + ' residues analysed';
+  } else if (mode === 'protein') {
+    stat.textContent = aas.length + ' amino acid residues';
+  } else {
+    const u = mode === 'rna' ? 'U' : 'T';
+    stat.textContent = bases.length + ' nucleotides  ·  A:' + bases.filter(b=>b==='A').length
+      + '  ' + u + ':' + bases.filter(b=>b===u||b==='T').length
+      + '  G:' + bases.filter(b=>b==='G').length
+      + '  C:' + bases.filter(b=>b==='C').length;
+  }
+}
+
+function drawBase(ctx, x, y, base, r) {
+  ctx.fillStyle = BC[base] || '#888';
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI*2); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.font = `bold ${r > 9 ? 10 : 8}px Space Mono,monospace`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(base, x, y);
+}
+
+function drawDNA(ctx, W, H, bases, dk, bg) {
+  const n = bases.length, step = Math.min(36, (W-60)/Math.max(n,1));
+  const cy = H/2, amp = 58;
+  const spine = dk ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
+  const bond  = dk ? 'rgba(255,255,255,0.20)' : 'rgba(0,0,0,0.12)';
+  function fr() {
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    const xs=[], y1s=[], y2s=[];
+    for (let i=0; i<n; i++) {
+      const x = 30+i*step+step/2, a = i*(Math.PI*2/Math.max(n,1)*1.5)+t;
+      xs.push(x); y1s.push(cy+Math.sin(a)*amp); y2s.push(cy-Math.sin(a)*amp);
+    }
+    ctx.strokeStyle=spine; ctx.lineWidth=7; ctx.lineCap='round';
+    ctx.beginPath(); xs.forEach((x,i)=>i===0?ctx.moveTo(x,y1s[i]):ctx.lineTo(x,y1s[i])); ctx.stroke();
+    ctx.beginPath(); xs.forEach((x,i)=>i===0?ctx.moveTo(x,y2s[i]):ctx.lineTo(x,y2s[i])); ctx.stroke();
+    for (let i=0; i<n; i++) {
+      ctx.strokeStyle=bond; ctx.lineWidth=1.5;
+      ctx.beginPath(); ctx.moveTo(xs[i],y1s[i]+11); ctx.lineTo(xs[i],y2s[i]-11); ctx.stroke();
+      drawBase(ctx, xs[i], y1s[i], bases[i], 11);
+      drawBase(ctx, xs[i], y2s[i], COMP[bases[i]]||'T', 11);
+    }
+    t += 0.018; anim = requestAnimationFrame(fr);
+  }
+  fr();
+}
+
+function drawRNA(ctx, W, H, bases, dk, bg) {
+  const n = bases.length, step = Math.min(36, (W-60)/Math.max(n,1));
+  const cy = H/2, amp = 75;
+  const spine = dk ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.08)';
+  function fr() {
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle=spine; ctx.lineWidth=7; ctx.lineCap='round';
+    ctx.beginPath();
+    for (let i=0; i<n; i++) {
+      const x=30+i*step+step/2, a=i*(Math.PI*2/Math.max(n,1)*1.5)+t, y=cy+Math.sin(a)*amp;
+      i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+    }
+    ctx.stroke();
+    for (let i=0; i<n; i++) {
+      const b=(bases[i]==='T')?'U':bases[i];
+      const x=30+i*step+step/2, a=i*(Math.PI*2/Math.max(n,1)*1.5)+t, y=cy+Math.sin(a)*amp;
+      drawBase(ctx, x, y, b, 11);
+    }
+    t += 0.018; anim = requestAnimationFrame(fr);
+  }
+  fr();
+}
+
+function drawProtein(ctx, W, H, aas, dk, bg) {
+  const n = aas.length, step = Math.min(44, (W-60)/Math.max(n,1));
+  const cy = H/2, amp = 60;
+  const bond = dk ? 'rgba(255,255,255,0.18)' : 'rgba(0,0,0,0.11)';
+  function fr() {
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+    const xs=[], ys=[];
+    for (let i=0; i<n; i++) {
+      xs.push(30+i*step+step/2);
+      ys.push(cy + Math.sin(i*(Math.PI*2/n*2)+t) * amp);
+    }
+    ctx.strokeStyle=bond; ctx.lineWidth=3; ctx.lineCap='round';
+    for (let i=0; i<n-1; i++) {
+      const dx=xs[i+1]-xs[i], dy=ys[i+1]-ys[i], d=Math.sqrt(dx*dx+dy*dy), r=16;
+      ctx.beginPath(); ctx.moveTo(xs[i]+dx/d*r, ys[i]+dy/d*r); ctx.lineTo(xs[i+1]-dx/d*r, ys[i+1]-dy/d*r); ctx.stroke();
+    }
+    for (let i=0; i<n; i++) {
+      const r=16, col=AC[i%AC.length];
+      ctx.fillStyle=col; ctx.beginPath(); ctx.arc(xs[i],ys[i],r,0,Math.PI*2); ctx.fill();
+      ctx.strokeStyle=dk?'rgba(255,255,255,0.15)':'rgba(255,255,255,0.7)'; ctx.lineWidth=2; ctx.stroke();
+      ctx.fillStyle='#fff'; ctx.font='bold 9px Space Mono,monospace';
+      ctx.textAlign='center'; ctx.textBaseline='middle';
+      ctx.fillText(aas[i].slice(0,3), xs[i], ys[i]);
+    }
+    t += 0.015; anim = requestAnimationFrame(fr);
+  }
+  fr();
+}
+
+function drawExpression(ctx, W, H, aas, dk, bg) {
+  const ptype = pickProteinType(aas);
+  showInfoCard(ptype);
+  initParticles(W, H);
+  const cx = W/2, cy = H/2;
+
+  function drawGlobular(ox, oy, r, col) {
+    for (let i=0; i<16; i++) {
+      const a=i/16*Math.PI*2, fx=Math.cos(a+t*0.3)*r*0.82+ox, fy=Math.sin(a+t*0.3)*r*0.82+oy;
+      ctx.fillStyle=AC[i%AC.length]; ctx.globalAlpha=0.85;
+      ctx.beginPath(); ctx.arc(fx,fy,7,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+    }
+    ctx.strokeStyle=col; ctx.lineWidth=2.5;
+    ctx.beginPath(); ctx.arc(ox,oy,r,0,Math.PI*2); ctx.stroke();
+    const pa=t*0.5, px=Math.cos(pa)*r*0.55+ox, py=Math.sin(pa)*r*0.55+oy;
+    ctx.fillStyle=col; ctx.globalAlpha=0.18;
+    ctx.beginPath(); ctx.arc(px,py,r*0.28,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+    ctx.strokeStyle=col; ctx.lineWidth=1.5; ctx.setLineDash([3,3]);
+    ctx.beginPath(); ctx.arc(px,py,r*0.28,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=dk?'rgba(255,255,255,0.7)':'rgba(0,0,0,0.5)';
+    ctx.font='bold 10px Space Mono,monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('active site', px, py);
+  }
+
+  function drawAntibody(ox, oy, col) {
+    const sw=Math.sin(t*0.7)*9;
+    ctx.strokeStyle=col; ctx.lineCap='round';
+    ctx.lineWidth=16; ctx.beginPath(); ctx.moveTo(ox,oy+25); ctx.lineTo(ox,oy-28+sw); ctx.stroke();
+    ctx.lineWidth=14;
+    ctx.beginPath(); ctx.moveTo(ox,oy-28+sw); ctx.lineTo(ox-58,oy-92+sw*0.5); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(ox,oy-28+sw); ctx.lineTo(ox+58,oy-92+sw*0.5); ctx.stroke();
+    [[ox-58,oy-92+sw*0.5],[ox+58,oy-92+sw*0.5]].forEach(([ax,ay]) => {
+      ctx.fillStyle=col; ctx.globalAlpha=0.22;
+      ctx.beginPath(); ctx.arc(ax,ay,19,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+      ctx.strokeStyle=col; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(ax,ay,19,0,Math.PI*2); ctx.stroke();
+      ctx.fillStyle=dk?'#fff':'#222'; ctx.font='bold 9px Space Mono,monospace';
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('Fab',ax,ay);
+    });
+    ctx.fillStyle=dk?'#ccc':'#444'; ctx.font='bold 10px Space Mono,monospace';
+    ctx.textAlign='center'; ctx.fillText('Fc region', ox, oy+42);
+  }
+
+  function drawMembrane(ox, oy, col) {
+    const lc=[dk?'#2a3545':'#dde8f5', dk?'#1e2b38':'#c5d6ec'];
+    const bw=14, count=Math.floor(W/bw)+1;
+    [oy-28, oy+28].forEach(y => {
+      for(let i=0;i<count;i++){
+        ctx.fillStyle=lc[i%2]; ctx.beginPath();
+        ctx.ellipse(i*bw, y, 5.5, 10, 0, 0, Math.PI*2); ctx.fill();
+      }
+    });
+    ctx.strokeStyle=dk?'rgba(255,255,255,0.1)':'rgba(0,0,0,0.07)'; ctx.lineWidth=0.5;
+    [oy-28,oy+28].forEach(y=>{ ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke(); });
+    [-60,0,60].forEach((off,hi) => {
+      for(let i=0;i<9;i++){
+        const a=i/9*Math.PI*2+t*0.4+hi*1.4, y=oy-54+i*13;
+        ctx.fillStyle=AC[(hi*4+i)%AC.length];
+        ctx.beginPath(); ctx.arc(ox+off+Math.cos(a)*9, y, 6, 0, Math.PI*2); ctx.fill();
+      }
+    });
+    const sy=oy-98, spulse=0.2+Math.sin(t*1.2)*0.12;
+    ctx.fillStyle=col; ctx.globalAlpha=spulse;
+    ctx.beginPath(); ctx.arc(ox,sy,22,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+    ctx.strokeStyle=col; ctx.lineWidth=1.5;
+    ctx.beginPath(); ctx.arc(ox,sy,22,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle=dk?'rgba(255,255,255,0.7)':'rgba(0,0,0,0.5)';
+    ctx.font='bold 9px Space Mono,monospace'; ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.fillText('signal', ox, sy);
+    ctx.strokeStyle=col; ctx.lineWidth=1; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.moveTo(ox,sy+22); ctx.lineTo(ox,oy-56); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  function drawFibrous(ox, oy, col) {
+    for(let s=0;s<3;s++){
+      const yoff=(s-1)*13;
+      ctx.strokeStyle=AC[s*3%AC.length]; ctx.lineWidth=5; ctx.lineCap='round';
+      ctx.beginPath();
+      for(let i=0;i<=64;i++){
+        const x=ox-128+i*4, y=oy+yoff+Math.sin(i/64*Math.PI*5+t+s*2.1)*18;
+        i===0?ctx.moveTo(x,y):ctx.lineTo(x,y);
+      }
+      ctx.stroke();
+    }
+    ctx.strokeStyle=dk?'rgba(255,255,255,0.1)':'rgba(0,0,0,0.07)'; ctx.lineWidth=0.5;
+    for(let i=0;i<11;i++){
+      const x=ox-120+i*24;
+      ctx.beginPath(); ctx.moveTo(x,oy-32); ctx.lineTo(x,oy+32); ctx.stroke();
+    }
+    ctx.fillStyle=dk?'rgba(255,255,255,0.55)':'rgba(0,0,0,0.35)';
+    ctx.font='bold 10px Space Mono,monospace'; ctx.textAlign='center';
+    ctx.fillText('triple helix', ox, oy+58);
+  }
+
+  function drawTransport(ox, oy, col) {
+    ctx.fillStyle=col; ctx.globalAlpha=0.13;
+    ctx.beginPath(); ctx.ellipse(ox,oy,58,52,0,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+    ctx.strokeStyle=col; ctx.lineWidth=2;
+    ctx.beginPath(); ctx.ellipse(ox,oy,58,52,0,0,Math.PI*2); ctx.stroke();
+    for(let i=0;i<12;i++){
+      const a=i/12*Math.PI*2;
+      ctx.fillStyle=AC[i%AC.length];
+      ctx.beginPath(); ctx.arc(Math.cos(a)*58+ox, Math.sin(a)*52+oy, 6.5, 0, Math.PI*2); ctx.fill();
+    }
+    const op=Math.abs(Math.sin(t*0.8))*22;
+    ctx.fillStyle=col; ctx.globalAlpha=0.22;
+    ctx.beginPath(); ctx.ellipse(ox,oy,op,op*0.7,0,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+    ctx.strokeStyle=col; ctx.lineWidth=1.5; ctx.setLineDash([2,3]);
+    ctx.beginPath(); ctx.ellipse(ox,oy,op,op*0.7,0,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    if(op>9){
+      ctx.fillStyle='#EF9F27'; ctx.beginPath(); ctx.arc(ox,oy,op*0.38,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle=dk?'#fff':'#412402'; ctx.font='bold 10px Space Mono,monospace';
+      ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText('O₂',ox,oy);
+    }
+  }
+
+  function fr() {
+    ctx.fillStyle=bg; ctx.fillRect(0,0,W,H);
+    ctx.fillStyle=dk?'rgba(55,138,221,0.06)':'rgba(55,138,221,0.05)';
+    ctx.beginPath(); ctx.ellipse(cx,cy,W*0.46,H*0.44,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle=dk?'rgba(55,138,221,0.18)':'rgba(55,138,221,0.15)';
+    ctx.lineWidth=1.5; ctx.setLineDash([4,5]);
+    ctx.beginPath(); ctx.ellipse(cx,cy,W*0.46,H*0.44,0,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.fillStyle=dk?'rgba(153,102,204,0.1)':'rgba(153,102,204,0.07)';
+    ctx.beginPath(); ctx.ellipse(cx,cy,W*0.11,H*0.10,0,0,Math.PI*2); ctx.fill();
+    ctx.strokeStyle=dk?'rgba(153,102,204,0.22)':'rgba(153,102,204,0.18)';
+    ctx.lineWidth=1; ctx.beginPath(); ctx.ellipse(cx,cy,W*0.11,H*0.10,0,0,Math.PI*2); ctx.stroke();
+    ctx.fillStyle=dk?'rgba(255,255,255,0.3)':'rgba(0,0,0,0.2)';
+    ctx.font='bold 8px Space Mono,monospace'; ctx.textAlign='center';
+    ctx.fillText('nucleus', cx, cy + H*0.10+12);
+
+    particles.forEach(p => {
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0)p.x=W; if(p.x>W)p.x=0; if(p.y<0)p.y=H; if(p.y>H)p.y=0;
+      ctx.fillStyle=p.col; ctx.globalAlpha=p.alpha*0.55;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+    });
+
+    ctx.save(); ctx.translate(cx, cy-18);
+    if      (ptype.shape==='globular')  drawGlobular(0, 0, 72, ptype.color);
+    else if (ptype.shape==='antibody')  drawAntibody(0, 28, ptype.color);
+    else if (ptype.shape==='membrane')  drawMembrane(0, 22, ptype.color);
+    else if (ptype.shape==='fibrous')   drawFibrous(0, 0, ptype.color);
+    else if (ptype.shape==='transport') drawTransport(0, 0, ptype.color);
+    ctx.restore();
+
+    ctx.fillStyle=dk?'rgba(255,255,255,0.28)':'rgba(0,0,0,0.18)';
+    ctx.font='bold 9px Space Mono,monospace'; ctx.textAlign='left';
+    ctx.fillText('cytoplasm', 14, H-14);
+    ctx.textAlign='right';
+    ctx.fillText(ptype.organ, W-14, H-14);
+
+    t += 0.016; anim = requestAnimationFrame(fr);
+  }
+  fr();
+}
+
+function showInfoCard(ptype) {
+  const card = document.getElementById('infocard');
+  card.style.display = 'block';
+  card.innerHTML = `
+    <div class="ptitle">
+      <span class="badge" style="background:${ptype.badgeBg};color:${ptype.badgeCol}">${ptype.badge}</span>
+      Nearest match: ${ptype.name}
+    </div>
+    <div class="pdesc">
+      ${ptype.desc}<br><br>
+      <span style="opacity:0.6">Location in body:</span> <strong>${ptype.organ}</strong><br>
+      <em style="opacity:0.55">${ptype.fun}</em>
+    </div>`;
+}
+
+function updateLegend(bases, aas) {
+  const el = document.getElementById('leg');
+  if (mode === 'express') {
+    el.innerHTML = `
+      <span class="leg"><span class="ldot" style="background:#378ADD"></span>cell membrane</span>
+      <span class="leg"><span class="ldot" style="background:#9966CC"></span>nucleus</span>
+      <span class="leg"><span class="ldot" style="background:#EF9F27"></span>floating molecules</span>`;
+  } else if (mode === 'protein') {
+    const used = [...new Set(aas)].slice(0, 6);
+    el.innerHTML = used.map((a,i) =>
+      `<span class="leg"><span class="ldot" style="background:${AC[i%AC.length]}"></span>${a}</span>`
+    ).join('');
+  } else {
+    const keys = mode === 'rna' ? ['A','U','G','C'] : ['A','T','G','C'];
+    el.innerHTML = keys.map(b =>
+      `<span class="leg"><span class="ldot" style="background:${BC[b]}"></span>${b}</span>`
+    ).join('');
+    if (mode === 'dna') el.innerHTML += `<span class="leg" style="margin-left:4px;opacity:0.5">top / bottom = complementary pair</span>`;
+  }
+}
+
+document.getElementById('msg').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); render(); }
+});
+window.addEventListener('resize', () => render());
+window.addEventListener('load', () => render());
+</script>
+</body>
+</html>
